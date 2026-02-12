@@ -1,0 +1,96 @@
+﻿@page "/"
+@using Simulacion.Modelo
+@using static Simulacion.Modelo.SimulacionModels
+@rendermode InteractiveServer
+
+<PageTitle>Home</PageTitle>
+
+<div class="container mt-4">
+   <h2>Simulacion de tienda de cafe </h2>
+   <div class="row">
+       <div class="col-md-4">
+           <label>Clientes / min</label>
+           <input type="number" @bind="lamda" 
+               class="form-control mb-2" />
+            <label>Capacidad de atencion/min</label>
+              <input type="number" @bind="mu"
+                   class="form-control mb-2" />
+
+            <button class="btn btn-danger w-100" 
+            @onclick="SiguienteEvento">
+                Siguiente Evento </button>
+        </div>
+        <div class="col-md-8">
+            <div class="row text-center">
+                <div class="col-6">
+                    <div class="p-3 border rounded
+@(motor.EstaOcupado?"bg-warning":"bg-info")">
+                    <strong>Estado del Cajero</strong><br/>
+                        @(motor.EstaOcupado ? "Atendiendo" : "Esperando");
+                </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 border rounded bg-light shadow-sm">
+                        <strong>En Fila</strong><br/>
+                        @motor.Fila.Count
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <h4>Eventos Recientes</h4>
+                <div class="border rounded 
+p-2 bg-black text-white" style="height:200px; 
+overflow:auto; font-family:monospace;">
+                    @foreach(var log in motor.Historial)
+                    {
+                        <div>@log</div>
+                    }
+</div>
+            </div>
+        </div>
+   </div>
+</div>
+
+@code{
+    MotorSimulacion motor = new();
+    GeneradorAleatorio gen = new();
+
+    double lamda = 1;
+    double mu = 2;
+
+    void SiguienteEvento()
+    {
+        double probLlegada = lamda / (lamda + mu);
+        double intervalo = gen.ProximoTiempo(lamda + mu);
+
+        motor.Reloj += intervalo;
+
+        if(new Random().NextDouble() < probLlegada)
+        {
+            motor.Fila.Enqueue(new Cliente
+            { Id = motor.ClientesAtendidos + 1, 
+
+                TiempoLlegada = motor.Reloj
+            });
+            motor.RegistraEvento("Llego un cliente.");  
+
+        }
+        else
+        {
+            if(motor.Fila.Any())
+            {
+                motor.Fila.Dequeue();
+                motor.ClientesAtendidos++;
+                motor.RegistraEvento("Servicio Completado");
+            }
+            else
+            {
+                motor.RegistraEvento("No hay clientes para atender.");
+            }
+        }
+        motor.EstaOcupado = motor.Fila.Count >0;
+
+    }
+}
