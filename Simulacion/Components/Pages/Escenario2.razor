@@ -1,0 +1,134 @@
+﻿@page "/escenario"
+@rendermode InteractiveServer
+@using Simulacion.Modelo
+@using static Simulacion.Modelo.SimulacionModels
+
+<PageTitle>Simulador M/M/1</PageTitle>
+
+<div class="container mt-4">
+    <h2 class="mb-4">Simulación de Cola de Café (M/M/1)</h2>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card p-3 shadow-sm">
+                <h5>Configuración</h5>
+                <label>Clientes/min (Lambda):</label>
+                <input type="number" @bind="lambda" class="form-control mb-2" step="0.1" />
+
+                <label>Capacidad Servicio/min (Mu):</label>
+                <input type="number" @bind="mu" class="form-control mb-3" step="0.1" />
+                <label>Cantidad de Cajeros (s):</label>
+                <input type="number" @bind="cantidadCajeros" class="form-control mb-3" min="1" />
+                <button class="btn btn-success w-100" @onclick="SiguienteEvento">
+                    Ejecutar Próximo Evento
+                </button>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="row text-center">
+                <div class="col-6">
+                    <h5>Estado de los Cajeros</h5>
+                    <div class="d-flex flex-wrap justify-content-center gap-2">
+                        @* Usamos Flexbox para que se acomoden solos *@
+                        @foreach (var caje in cajeros)
+                        {
+                            <div class="p-3 border rounded @(caje.Ocupado ? "bg-danger" : "bg-success") text-white"
+                                 style="min-width: 100px;">
+                                <strong>Cajero @caje.Id</strong><br />
+                                <small>@(caje.Ocupado ? "OCUPADO" : "LIBRE")</small>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="p-3 border rounded bg-light shadow-sm">
+                        <strong>En Fila</strong><br />
+                        <span class="display-6">@motor.Fila.Count</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <h6>Registro de Eventos:</h6>
+                <div class="border rounded p-2 bg-dark text-white" style="height: 200px; overflow-y: auto; font-family: monospace;">
+                    @foreach (var log in motor.Historial)
+                    {
+                        <div>@log</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    MotorSimulacion motor = new();
+    GeneradorAleatorio gen = new();
+
+    double lambda = 1.5; // Llegan 1.5 clientes por minuto
+    double mu = 2.0;     // El cajero atiende a 2.0 clientes por minuto
+    private int _cantidadCajeros = 1;
+    int cantidadCajeros
+    {
+        get => _cantidadCajeros;
+        set
+        {
+            _cantidadCajeros = value;
+            ReiniciarCajeros(); // Cada vez que el usuario cambie el número, se recrea la lista
+        }
+    }
+    List<Cajero> cajeros = new();
+
+    // Al iniciar o cambiar la cantidad, reiniciamos la lista de cajeros
+    protected override void OnInitialized()
+    {
+        ReiniciarCajeros();
+    }
+
+    void ReiniciarCajeros()
+    {
+        cajeros = Enumerable.Range(1, cantidadCajeros)
+                            .Select(i => new Cajero { Id = i, Ocupado = false })
+                            .ToList();
+    }
+
+    void SiguienteEvento()
+    {
+        double probLlegada = lambda / (lambda + (mu * cantidadCajeros));
+        motor.Reloj += gen.ProximoTiempo(lambda + (mu * cantidadCajeros));
+
+        if (new Random().NextDouble() < probLlegada)
+        {
+            // EVENTO LLEGADA
+            motor.Fila.Enqueue(new Cliente { Id = motor.ClientesAtendidos + 1 });
+            motor.RegistrarEvento("Llegó un cliente a la fila.");
+        }
+        else
+        {
+            // EVENTO SALIDA: Elegimos un cajero ocupado al azar para que termine
+            var cajerosTrabajando = cajeros.Where(c => c.Ocupado).ToList();
+            if (cajerosTrabajando.Any())
+            {
+                // Elegimos uno aleatorio de los que están ocupados
+                var index = new Random().Next(cajerosTrabajando.Count);
+                var cajeroQueTermina = cajerosTrabajando[index];
+
+                cajeroQueTermina.Ocupado = false;
+                motor.ClientesAtendidos++;
+                motor.RegistrarEvento($"Cajero {cajeroQueTermina.Id} terminó servicio.");
+            }
+        }
+
+        // ASIGNACIÓN: Si hay gente en fila y cajeros libres, se ocupan
+        foreach (var caje in cajeros.Where(c => !c.Ocupado))
+        {
+            if (motor.Fila.Any())
+            {
+                motor.Fila.Dequeue();
+                caje.Ocupado = true;
+                motor.RegistrarEvento($"Cliente pasó al Cajero {caje.Id}.");
+            }
+        }
+    }
+}
