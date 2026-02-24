@@ -1,0 +1,61 @@
+﻿@page "/dinamica"
+@rendermode InteractiveServer
+
+@using System.Timers
+
+<h1>Simulador de Tanque de Agua</h1>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-4">
+            <div style="border:2px solid #333; height:200px;width:100px; position:relative; background-color:#eee;">
+
+
+            </div>
+            <p>Nivel ACtual: <strong>@Math.Round(NivelAgua,2) Litros</strong></p>
+        </div>
+        <div class="col-md-8">
+            <label>Flujo de Entrada (L/s): @Entrada</label>
+            <input type="range" min="0" max="10" step="0.5"
+                @bind="Entrada" class="form-range" />
+
+            <label>Flujo de Salida: @(Salida * 100)% </label>
+            <input type="range" min="0" max="1" step="0.1"
+                   @bind="Salida" class="form-range" />
+
+            <button class="btn btn-primary mt-3" @onclick="Simulacion">
+                @(timer.Enabled ? "Detener":"Iniciar") Simulacion
+            </button>
+        </div>
+    </div>
+</div>
+@code {
+    private double NivelAgua = 50.0;
+    private double Entrada = 2.0;
+    private double Salida = 0.2;
+    private Timer timer= new Timer(100);
+    private void ActualizaNivel()
+    {
+        double flujosalida = NivelAgua * Salida * 0.1;
+        double cambio = (Entrada * 0.1) - flujosalida;
+
+        NivelAgua += cambio;
+
+        if (NivelAgua < 0)
+        {
+            NivelAgua = 0;
+
+        }
+
+        InvokeAsync(StateHasChanged);
+
+    }
+
+    private void Simulacion() => 
+    timer.Enabled = !timer.Enabled;
+     protected override void OnInitialized()
+    {
+        timer.Elapsed += (s, e) => ActualizaNivel();
+    }
+
+}

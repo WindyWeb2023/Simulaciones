@@ -1,0 +1,117 @@
+﻿@page "/petriproduccion"
+@rendermode InteractiveServer
+
+<div class="card p-4 shadow-sm">
+    <h3 class="text-primary">Simulador de Red de Petri: Producción</h3>
+    <p class="text-muted">La transición (Procesar) solo se habilita si hay Materia Prima.</p>
+
+    <div class="d-flex justify-content-around align-items-center bg-light p-5 border rounded">
+
+        <div class="text-center">
+            <div class="petri-place">
+                @for (int i = 0; i < MateriaPrimaTokens; i++)
+                {
+                    <div class="token"></div>
+                }
+            </div>
+            <label class="d-block mt-2 fw-bold">Materia Prima (@MateriaPrimaTokens)</label>
+            <button class="btn btn-sm btn-outline-primary" @onclick="AgregarMateria">+ Stock</button>
+        </div>
+
+        <div class="text-center">
+            <div class="petri-transition @(PuedeProcesar ? "active" : "disabled")" @onclick="DispararProceso">
+                <span>PROCESAR</span>
+            </div>
+            <small class="text-secondary">@(PuedeProcesar ? "Listo" : "Falta material")</small>
+        </div>
+
+        <div class="text-center">
+            <div class="petri-place">
+                @for (int i = 0; i < ProductoTokens; i++)
+                {
+                    <div class="token success"></div>
+                }
+            </div>
+            <label class="d-block mt-2 fw-bold">Productos (@ProductoTokens)</label>
+            <button class="btn btn-sm btn-outline-danger" @onclick="Despachar">Despachar</button>
+        </div>
+
+    </div>
+</div>
+
+<style>
+    .petri-place {
+        width: 80px;
+        height: 80px;
+        border: 3px solid #333;
+        border-radius: 50%;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: center;
+        padding: 5px;
+        background: white;
+    }
+
+    .token {
+        width: 12px;
+        height: 12px;
+        background: #3498db;
+        border-radius: 50%;
+        margin: 2px;
+    }
+
+        .token.success {
+            background: #2ecc71;
+        }
+
+    .petri-transition {
+        width: 100px;
+        height: 50px;
+        border: 3px solid #333;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: 0.3s;
+        font-weight: bold;
+        font-size: 0.8rem;
+    }
+
+        .petri-transition.active {
+            background: #f1c40f;
+            color: black;
+            transform: scale(1.1);
+        }
+
+        .petri-transition.disabled {
+            background: #bdc3c7;
+            color: #7f8c8d;
+            cursor: not-allowed;
+        }
+</style>
+
+@code {
+    private int MateriaPrimaTokens = 3;
+    private int ProductoTokens = 0;
+
+    // Lógica de la Red de Petri: ¿Se cumplen las condiciones de entrada?
+    private bool PuedeProcesar => MateriaPrimaTokens > 0;
+
+    private void AgregarMateria() => MateriaPrimaTokens++;
+
+    private void DispararProceso()
+    {
+        if (PuedeProcesar)
+        {
+            // El disparo consume 1 token de la entrada y pone 1 en la salida
+            MateriaPrimaTokens--;
+            ProductoTokens++;
+        }
+    }
+
+    private void Despachar()
+    {
+        if (ProductoTokens > 0) ProductoTokens--;
+    }
+}
