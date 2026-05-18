@@ -14,6 +14,97 @@
 
 <body>
     <Routes />
+    <script>
+        window.renderGame = (tablero) => {
+            const canvas = document.getElementById('gameCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const cellSize = 10;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#28a745";
+
+            console.log('Tablero recibido:', tablero); // Debug
+            console.log('Longitud total:', tablero.length);
+
+            // El tablero viene como array unidimensional, necesitamos reconstruirlo
+            const filas = 40;
+            const columnas = 60;
+            
+            for (let f = 0; f < filas; f++) {
+                for (let c = 0; c < columnas; c++) {
+                    const index = f * columnas + c;
+                    if (tablero[index]) {
+                        ctx.fillRect(c * cellSize, f * cellSize, cellSize - 1, cellSize - 1);
+                    }
+                }
+            }
+        };
+
+        window.dibujarRed = (routers, enlaces) => {
+            const canvas = document.getElementById('networkCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#f8f9fa";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Dibujar enlaces primero (para que queden detrás de los routers)
+            enlaces.forEach(enlace => {
+                const origen = routers.find(r => r.id === enlace.origen);
+                const destino = routers.find(r => r.id === enlace.destino);
+                
+                if (origen && destino) {
+                    ctx.beginPath();
+                    ctx.moveTo(origen.x, origen.y);
+                    ctx.lineTo(destino.x, destino.y);
+                    ctx.strokeStyle = enlace.activo ? '#2196F3' : '#999';
+                    ctx.lineWidth = enlace.activo ? 3 : 2;
+                    ctx.stroke();
+                    
+                    // Mostrar costo del enlace
+                    if (enlace.activo) {
+                        const midX = (origen.x + destino.x) / 2;
+                        const midY = (origen.y + destino.y) / 2;
+                        ctx.fillStyle = '#666';
+                        ctx.font = '10px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(enlace.costo, midX, midY - 5);
+                    }
+                }
+            });
+
+            // Dibujar routers
+            routers.forEach(router => {
+                ctx.beginPath();
+                ctx.arc(router.x, router.y, 25, 0, 2 * Math.PI);
+                ctx.fillStyle = router.activo ? '#4CAF50' : '#f44336';
+                ctx.fill();
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Nombre del router
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(router.nombre, router.x, router.y + 4);
+                
+                // Indicador de convergencia
+                if (router.convergado) {
+                    ctx.beginPath();
+                    ctx.arc(router.x + 20, router.y - 20, 8, 0, 2 * Math.PI);
+                    ctx.fillStyle = '#FFC107';
+                    ctx.fill();
+                    ctx.fillStyle = '#000';
+                    ctx.font = '10px Arial';
+                    ctx.fillText('✓', router.x + 20, router.y - 17);
+                }
+            });
+        };
+    </script>
     <script src="_framework/blazor.web.js"></script>
 </body>
 

@@ -1,0 +1,61 @@
+﻿@page "/juego"
+@rendermode InteractiveServer
+@inject IJSRuntime JS
+@using Simulacion.Modelo
+
+
+<canvas id="gameCanvas" width="600" height="400" style="border:1px solid black;"></canvas>
+
+<div class="mt-3">
+    <button class="btn btn-primary" @onclick="Iniciar">Empezar</button>
+    <button class="btn btn-secondary" @onclick="Siguiente">Paso a Paso</button>
+</div>
+
+@code {
+    private JuegoVidaLogica juego = new JuegoVidaLogica(40, 60);
+    private bool ejecutando = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Inicializar con algunas células aleatorias
+            Random r = new();
+            for (int i = 0; i < 200; i++) juego.Tablero[r.Next(40), r.Next(60)] = true;
+            await Dibujar();
+        }
+    }
+
+    async Task Siguiente()
+    {
+        juego.SiguienteGeneracion();
+        await Dibujar();
+    }
+
+    async Task Iniciar()
+    {
+        ejecutando = !ejecutando;
+        while (ejecutando)
+        {
+            juego.SiguienteGeneracion();
+            await Dibujar();
+            await Task.Delay(100); // Velocidad de la simulación
+        }
+    }
+
+    async Task Dibujar()
+    {
+        // Convertir el tablero 2D a un array de arrays para serialización
+        var tableroSerializable = new bool[juego.Filas][];
+        for (int f = 0; f < juego.Filas; f++)
+        {
+            tableroSerializable[f] = new bool[juego.Columnas];
+            for (int c = 0; c < juego.Columnas; c++)
+            {
+                tableroSerializable[f][c] = juego.Tablero[f, c];
+            }
+        }
+        
+        await JS.InvokeVoidAsync("renderGame", tableroSerializable);
+    }
+}

@@ -1,0 +1,62 @@
+@page "/monte-carlo"
+@rendermode InteractiveServer
+<PageTitle>Simulación Pi</PageTitle>
+
+<h3>Aproximación de Pi (Monte Carlo)</h3>
+
+<div class="mb-3">
+    <label>Número de Iteraciones:</label>
+    <input type="number" @bind="totalPoints" class="form-control w-25" />
+</div>
+
+<button class="btn btn-primary" @onclick="SimulatePi" disabled="@isSimulating">
+    @(isSimulating ? "Simulando..." : "Iniciar Simulación")
+</button>
+
+<div class="mt-4">
+    <p>Puntos dentro del círculo: <strong>@pointsInside</strong></p>
+    <p>Total procesado: <strong>@currentIteration</strong></p>
+    <h4>Valor aproximado de &pi;: <span class="text-success">@piApproximation.ToString("F6")</span></h4>
+</div>
+
+@code {
+    private int totalPoints = 100000;
+    private int pointsInside = 0;
+    private int currentIteration = 0;
+    private double piApproximation = 0;
+    private bool isSimulating = false;
+    private Random random = new();
+
+    async Task SimulatePi()
+    {
+        isSimulating = true;
+        pointsInside = 0;
+        currentIteration = 0;
+
+        for (int i = 1; i <= totalPoints; i++)
+        {
+            double x = random.NextDouble();
+            double y = random.NextDouble();
+
+            // Distancia al origen (0,0) en un cuadrado de lado 1
+            // Si x² + y² <= 1, el punto está dentro del cuadrante del círculo
+            if (x * x + y * y <= 1)
+            {
+                pointsInside++;
+            }
+
+            currentIteration = i;
+
+            // Actualizar la UI cada 1000 iteraciones para no bloquear el hilo principal
+            if (i % 1000 == 0)
+            {
+                piApproximation = 4.0 * pointsInside / i;
+                StateHasChanged();
+                await Task.Yield(); 
+            }
+        }
+
+        piApproximation = 4.0 * pointsInside / totalPoints;
+        isSimulating = false;
+    }
+}

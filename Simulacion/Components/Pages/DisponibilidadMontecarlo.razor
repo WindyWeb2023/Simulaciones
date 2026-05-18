@@ -1,0 +1,364 @@
+@page "/montecarlo-disponibilidad"
+@rendermode InteractiveServer
+@using Simulacion.Modelo
+
+<PageTitle>Simulador Montecarlo de Disponibilidad</PageTitle>
+
+<div class="container mt-4">
+    <h1 class="mb-4">🌧️ Simulador Montecarlo de Disponibilidad</h1>
+    <p class="text-muted">
+        Diseñado específicamente para los desafíos geográficos de la región del Beni, este proyecto utiliza 
+        el Método de Montecarlo para predecir la disponibilidad anual de enlaces de fibra y satélite. 
+        Mediante la generación de variables aleatorias basadas en la Distribución de Poisson, el simulador 
+        modela miles de escenarios de lluvias intensas y fallas físicas.
+    </p>
+
+    <div class="row">
+        <!-- Panel de Configuración -->
+        <div class="col-md-4">
+            <div class="card mb-3">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">⚙️ Configuración</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Número de Iteraciones:</label>
+                        <input type="number" class="form-control" @bind="numeroIteraciones" min="100" max="50000" />
+                        <small class="text-muted">Más iteraciones = mayor precisión</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">SLA Objetivo (%):</label>
+                        <input type="number" class="form-control" @bind="slaObjetivo" min="90" max="99.99" step="0.01" />
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Región:</label>
+                        <select class="form-select" @bind="regionSeleccionada" @bind:after="CargarDatosRegion">
+                            <option value="beni">Beni (Bolivia)</option>
+                            <option value="santacruz">Santa Cruz</option>
+                            <option value="pando">Pando</option>
+                        </select>
+                    </div>
+                    
+                    <hr />
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Enlaces Configurados: @enlaces.Count</label>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success" @onclick="EjecutarSimulacion" disabled="@estaEjecutando">
+                            🚀 Ejecutar Simulación
+                        </button>
+                        <button class="btn btn-info text-white" @onclick="AgregarEnlaceFibra">
+                            ➕ Agregar Enlace Fibra
+                        </button>
+                        <button class="btn btn-warning" @onclick="AgregarEnlaceSatelite">
+                            ➕ Agregar Enlace Satélite
+                        </button>
+                        <button class="btn btn-secondary" @onclick="RestaurarEnlaces">
+                            🔄 Restaurar Enlaces
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Lista de Enlaces -->
+            <div class="card mb-3">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">🔗 Enlaces Configurados</h5>
+                </div>
+                <div class="card-body">
+                    @if (enlaces.Count > 0)
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Tipo</th>
+                                        <th>Ubicación</th>
+                                        <th>Base</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var enlace in enlaces)
+                                    {
+                                        <tr>
+                                            <td>@enlace.Nombre</td>
+                                            <td>@(enlace.Tipo == TipoEnlace.FibraOptica ? "Fibra" : "Satélite")</td>
+                                            <td>@enlace.Ubicacion</td>
+                                            <td>@(enlace.DisponibilidadBase * 100):F1%</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted">No hay enlaces configurados</p>
+                    }
+                </div>
+            </div>
+        </div>
+        
+        <!-- Resultados -->
+        <div class="col-md-8">
+            @if (resultadoSimulacion != null)
+            {
+                <!-- Resumen Ejecutivo -->
+                <div class="card mb-3">
+                    <div class="card-header @(resultadoSimulacion.ProbabilidadCumplimientoSLA >= 0.95 ? "bg-success" : "bg-warning") text-white">
+                        <h5 class="mb-0">📊 Resumen Ejecutivo</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h4>Disponibilidad Promedio</h4>
+                                <h1 class="display-4 @(resultadoSimulacion.DisponibilidadPromedio >= slaObjetivo/100 ? "text-success" : "text-danger")">
+                                    @(resultadoSimulacion.DisponibilidadPromedio * 100):F3%
+                                </h1>
+                                <p class="text-muted">Desviación: ±@(resultadoSimulacion.DesviacionEstandar * 100):F3%</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h4>Cumplimiento SLA</h4>
+                                <h1 class="display-4 @(resultadoSimulacion.ProbabilidadCumplimientoSLA >= 0.95 ? "text-success" : "text-danger")">
+                                    @(resultadoSimulacion.ProbabilidadCumplimientoSLA * 100):F1%
+                                </h1>
+                                <p class="text-muted">Objetivo: @slaObjetivo%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Métricas Detalladas -->
+                <div class="card mb-3">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="mb-0">📈 Métricas Detalladas</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="text-center p-3 bg-light rounded">
+                                    <h6>Percentil 5 (Peor)</h6>
+                                    <h3 class="text-danger">@(resultadoSimulacion.Percentil5 * 100):F3%</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-center p-3 bg-light rounded">
+                                    <h6>Percentil 95 (Mejor)</h6>
+                                    <h3 class="text-success">@(resultadoSimulacion.Percentil95 * 100):F3%</h3>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="text-center p-3 bg-light rounded">
+                                    <h6>Fallas Promedio</h6>
+                                    <h3>@resultadoSimulacion.NumeroFallasPromedio</h3>
+                                    <small class="text-muted">por año</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr />
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Por Tipo de Enlace</h6>
+                                @foreach (var tipo in resultadoSimulacion.DisponibilidadPorTipo)
+                                {
+                                    <div class="mb-2">
+                                        <div class="d-flex justify-content-between">
+                                            <span>@(tipo.Key == TipoEnlace.FibraOptica ? "Fibra Óptica" : "Satélite")</span>
+                                            <span>@(tipo.Value * 100):F3%</span>
+                                        </div>
+                                        <div class="progress">
+                                            <div class="progress-bar @(tipo.Value >= 0.99 ? "bg-success" : "bg-warning")" 
+                                                 style="width: @(tipo.Value * 100)%"></div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Por Mes</h6>
+                                <div class="table-responsive">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Mes</th>
+                                                <th>Disp. %</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var mes in resultadoSimulacion.DisponibilidadPorMes.Take(6))
+                                            {
+                                                <tr>
+                                                    <td>@ObtenerNombreMes(mes.Key)</td>
+                                                    <td>@(mes.Value * 100):F2%</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Reporte SLA -->
+                <div class="card mb-3">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">📋 Reporte SLA</h5>
+                    </div>
+                    <div class="card-body">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap; font-size: 0.9rem;">@reporteSLA</pre>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card">
+                    <div class="card-body text-center py-5">
+                        <h3 class="text-muted">🎲</h3>
+                        <p class="text-muted">Configure los enlaces y ejecute la simulación para ver resultados</p>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<EnlaceTelecomunicaciones> enlaces = new();
+    private int numeroIteraciones = 10000;
+    private double slaObjetivo = 99.5;
+    private string regionSeleccionada = "beni";
+    private ResultadoSimulacionMontecarlo? resultadoSimulacion;
+    private string reporteSLA = string.Empty;
+    private bool estaEjecutando = false;
+    private Random random = new();
+    private int contadorEnlaces = 0;
+    
+    private string[] ciudadesBeni = { "Trinidad", "Riberalta", "Guayaramerín", "San Borja", "Rurrenabaque" };
+    
+    protected override void OnInitialized()
+    {
+        CargarDatosRegion();
+    }
+    
+    private void CargarDatosRegion()
+    {
+        enlaces.Clear();
+        contadorEnlaces = 0;
+        
+        // Enlaces base según región
+        switch (regionSeleccionada)
+        {
+            case "beni":
+                AgregarEnlaceBase("Trinidad - Santa Cruz", TipoEnlace.FibraOptica, "Trinidad", 350);
+                AgregarEnlaceBase("Trinidad - Riberalta", TipoEnlace.FibraOptica, "Trinidad", 500);
+                AgregarEnlaceBase("Riberalta - Guayaramerín", TipoEnlace.FibraOptica, "Riberalta", 150);
+                AgregarEnlaceBase("Satélite Beni", TipoEnlace.Satelite, "Trinidad", 0);
+                break;
+            case "santacruz":
+                AgregarEnlaceBase("Santa Cruz - Cochabamba", TipoEnlace.FibraOptica, "Santa Cruz", 400);
+                AgregarEnlaceBase("Santa Cruz - Sucre", TipoEnlace.FibraOptica, "Santa Cruz", 500);
+                AgregarEnlaceBase("Satélite Santa Cruz", TipoEnlace.Satelite, "Santa Cruz", 0);
+                break;
+            case "pando":
+                AgregarEnlaceBase("Cobija - Riberalta", TipoEnlace.FibraOptica, "Cobija", 300);
+                AgregarEnlaceBase("Satélite Pando", TipoEnlace.Satelite, "Cobija", 0);
+                break;
+        }
+    }
+    
+    private void AgregarEnlaceBase(string nombre, TipoEnlace tipo, string ubicacion, double longitud)
+    {
+        contadorEnlaces++;
+        enlaces.Add(new EnlaceTelecomunicaciones
+        {
+            Id = contadorEnlaces,
+            Nombre = nombre,
+            Tipo = tipo,
+            Ubicacion = ubicacion,
+            LongitudKm = longitud,
+            DisponibilidadBase = tipo == TipoEnlace.FibraOptica ? 0.99 : 0.985,
+            CostoAnual = tipo == TipoEnlace.FibraOptica ? 50000 : 30000,
+            ProbabilidadFalloLluvia = tipo == TipoEnlace.FibraOptica ? 0.02 : 0.01,
+            ProbabilidadFalloFisico = tipo == TipoEnlace.FibraOptica ? 0.005 : 0.003,
+            TiempoRecuperacionHoras = tipo == TipoEnlace.FibraOptica ? 4 : 2
+        });
+    }
+    
+    private void AgregarEnlaceFibra()
+    {
+        contadorEnlaces++;
+        string ciudad = ciudadesBeni[random.Next(ciudadesBeni.Length)];
+        enlaces.Add(new EnlaceTelecomunicaciones
+        {
+            Id = contadorEnlaces,
+            Nombre = $"Fibra {ciudad} #{contadorEnlaces}",
+            Tipo = TipoEnlace.FibraOptica,
+            Ubicacion = ciudad,
+            LongitudKm = random.Next(50, 300),
+            DisponibilidadBase = 0.99,
+            CostoAnual = random.Next(30000, 80000),
+            ProbabilidadFalloLluvia = 0.02,
+            ProbabilidadFalloFisico = 0.005,
+            TiempoRecuperacionHoras = 4
+        });
+    }
+    
+    private void AgregarEnlaceSatelite()
+    {
+        contadorEnlaces++;
+        string ciudad = ciudadesBeni[random.Next(ciudadesBeni.Length)];
+        enlaces.Add(new EnlaceTelecomunicaciones
+        {
+            Id = contadorEnlaces,
+            Nombre = $"Satélite {ciudad} #{contadorEnlaces}",
+            Tipo = TipoEnlace.Satelite,
+            Ubicacion = ciudad,
+            LongitudKm = 0,
+            DisponibilidadBase = 0.985,
+            CostoAnual = random.Next(20000, 50000),
+            ProbabilidadFalloLluvia = 0.01,
+            ProbabilidadFalloFisico = 0.003,
+            TiempoRecuperacionHoras = 2
+        });
+    }
+    
+    private void RestaurarEnlaces()
+    {
+        CargarDatosRegion();
+    }
+    
+    private async Task EjecutarSimulacion()
+    {
+        if (enlaces.Count == 0) return;
+        
+        estaEjecutando = true;
+        StateHasChanged();
+        
+        await Task.Run(() =>
+        {
+            var parametros = new ParametrosClimaticosBeni();
+            var sla = new ConfiguracionSLA { DisponibilidadObjetivo = slaObjetivo / 100 };
+            
+            var motor = new MotorMontecarlo(enlaces, parametros, sla);
+            resultadoSimulacion = motor.EjecutarSimulacion(numeroIteraciones);
+            reporteSLA = motor.GenerarReporteSLA(resultadoSimulacion);
+        });
+        
+        estaEjecutando = false;
+        StateHasChanged();
+    }
+    
+    private string ObtenerNombreMes(int mes)
+    {
+        string[] meses = { "", "Ene", "Feb", "Mar", "Abr", "May", "Jun", 
+                          "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" };
+        return meses[mes];
+    }
+}

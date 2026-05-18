@@ -1,0 +1,90 @@
+@page "/riesgos"
+@rendermode InteractiveServer
+<h3>Simulación de Inversión (Monte Carlo Avanzado)</h3>
+
+<div class="card p-3 mb-3">
+    <div class="row">
+        <div class="col">
+            <label>Inversión Inicial ($):</label>
+            <input type="number" @bind="capitalInicial" class="form-control" />
+        </div>
+        <div class="col">
+            <label>Días de Proyección:</label>
+            <input type="number" @bind="periodoDias" class="form-control" />
+        </div>
+        <div class="col d-flex align-items-end">
+            <button class="btn btn-danger w-100" @onclick="EjecutarSimulacion">Correr 5,000 Simulaciones</button>
+        </div>
+    </div>
+</div>
+
+@if (simulacionesFinalizadas)
+{
+    <div class="alert alert-info">
+        <h5>Probabilidad de Pérdida: <strong>@probabilidadPerdida.ToString("P2")</strong></h5>
+        <p>Valor Final Promedio: @valorPromedio.ToString("C2")</p>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Simulación #</th>
+                <th>Valor Final</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var sim in topResultados)
+            {
+                <tr>
+                    <td>@sim.Id</td>
+                    <td>@sim.ValorFinal.ToString("C2")</td>
+                    <td class="@(sim.ValorFinal < capitalInicial ? "text-danger" : "text-success")">
+                        @(sim.ValorFinal < capitalInicial ? "Pérdida" : "Ganancia")
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private double capitalInicial = 10000;
+    private int periodoDias = 365;
+    private bool simulacionesFinalizadas = false;
+    private double probabilidadPerdida;
+    private double valorPromedio;
+    private List<SimResult> topResultados = new();
+    private Random rnd = new();
+
+    void EjecutarSimulacion()
+    {
+        int numSimulaciones = 5000;
+        int perdidas = 0;
+        double sumaFinales = 0;
+        var todosResultados = new List<SimResult>();
+
+        for (int i = 0; i < numSimulaciones; i++)
+        {
+            double valorActual = capitalInicial;
+            for (int d = 0; d < periodoDias; d++)
+            {
+                // Rentabilidad diaria entre -1% y +2%
+                double r = (rnd.NextDouble() * 0.03) - 0.01; 
+                valorActual *= (1 + r);
+            }
+
+            if (valorActual < capitalInicial) perdidas++;
+            sumaFinales += valorActual;
+
+            if (i < 10) todosResultados.Add(new SimResult { Id = i + 1, ValorFinal = valorActual });
+        }
+
+        probabilidadPerdida = (double)perdidas / numSimulaciones;
+        valorPromedio = sumaFinales / numSimulaciones;
+        topResultados = todosResultados;
+        simulacionesFinalizadas = true;
+    }
+
+    public class SimResult { public int Id { get; set; } public double ValorFinal { get; set; } }
+}

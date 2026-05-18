@@ -1,0 +1,69 @@
+@page "/dados"
+@rendermode InteractiveServer
+<h3>Frecuencia de Suma de 2 Dados</h3>
+
+<button class="btn btn-success mb-3" @onclick="SimularLanzamientos">Simular 1,000 Lanzamientos</button>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="list-group">
+            @foreach (var kv in resultados.OrderBy(r => r.Key))
+            {
+                var percent = kv.Value / 10.0; // since 1000 lanzamientos
+                <div class="list-group-item">
+                    <div class="d-flex w-100 justify-content-between">
+                        <h6 class="mb-1">Suma: @kv.Key</h6>
+                        <small>@percent.ToString("F2") %</small>
+                    </div>
+                    <div class="progress" style="height: 18px;">
+                        <div class="progress-bar bg-info" role="progressbar" style="width: @percent%" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100">
+                            @kv.Value
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-md-4">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th>Suma</th>
+                    <th>Frecuencia (%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var result in resultados.OrderBy(r => r.Key))
+                {
+                    <tr>
+                        <td>@result.Key</td>
+                        <td>@((result.Value / 10.0).ToString("F2"))%</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private Dictionary<int, int> resultados = new();
+    private Random rnd = new();
+
+    protected override void OnInitialized()
+    {
+        for (int i = 2; i <= 12; i++) resultados[i] = 0;
+    }
+
+    void SimularLanzamientos()
+    {
+        // Reset
+        for (int i = 2; i <= 12; i++) resultados[i] = 0;
+
+        for (int i = 0; i < 1000; i++)
+        {
+            int suma = rnd.Next(1, 7) + rnd.Next(1, 7);
+            resultados[suma]++;
+        }
+        StateHasChanged();
+    }
+}
